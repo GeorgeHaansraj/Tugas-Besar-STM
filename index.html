@@ -1,13 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>tugas-besar-stm</title>
+    <title>VoxArtic</title>
   </head>
   <body>
-    <div id="app"></div>
+    <section id="start-screen">
+      <h1>VoxArtic</h1>
+      <p>Latih artikulasi vokal A-I-U-E-O dengan filter kamera interaktif.</p>
+      <p class="warn">
+        Gunakan earphone/headset agar suara tidak berdengung (feedback).
+      </p>
+      <button id="btn-start">Mulai</button>
+      <p id="status" role="alert"></p>
+    </section>
+
+    <main id="app" hidden>
+      <video id="cam" playsinline muted></video>
+      <canvas id="stage"></canvas>
+      <div id="hud">FPS – · – ms</div>
+      <div id="toolbar">
+        <button data-mode="echo" class="active">Echo</button>
+        <button data-mode="clarifier">Clarifier</button>
+        <button data-mode="robot">Robot</button>
+        <button id="btn-record">● Rekam</button>
+      </div>
+    </main>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
