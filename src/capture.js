@@ -4,7 +4,7 @@
  * @throws {Error} Pesan ramah pengguna bila izin ditolak atau perangkat tidak ada.
  */
 export async function startCapture() {
-  if (!navigator.mediaDevices?.getUserMedia) {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     throw new Error(
       "Butuh HTTPS atau localhost untuk mengakses kamera/mikrofon.",
     );
