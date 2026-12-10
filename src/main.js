@@ -327,7 +327,7 @@ function loop(now) {
     updateParticles(dt, Boolean(face));
     drawParticles(ctx);
     drawPalmProgress(ctx, hand, canvas.width, canvas.height, palmProgress);
-    drawLandmarkDots(face, "#00e5ff");
+    drawLandmarkDots(face, "#ffff00");
     drawLandmarkDots(hand, "#ffcc66");
     ctx.restore();
     drawTargetVowel(ctx, target, matchesTarget);
@@ -370,7 +370,7 @@ function drawLandmarkDots(landmarks, color) {
     return;
   }
 
-  const radius = 3;
+  const radius = 1.5;
   ctx.beginPath();
   for (const { x, y } of landmarks) {
     const px = x * canvas.width;

@@ -232,7 +232,7 @@ function createParticle() {
 
 export function drawParticles(ctx) {
   ctx.save();
-  ctx.fillStyle = `hsl(${120 * matchAmount}, 100%, 65%)`;
+  ctx.fillStyle = "#00bfff";
   for (const particle of particles) {
     ctx.globalAlpha = Math.max(0, 1 - particle.age / PARTICLE_LIFETIME);
     ctx.beginPath();

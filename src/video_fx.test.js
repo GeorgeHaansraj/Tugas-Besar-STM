@@ -135,6 +135,7 @@ test("drawParticles applies alpha based on remaining lifetime", () => {
   const ctx = fakeContext();
   drawParticles(ctx);
   assert.equal(ctx.alphaValues[0], 0.5);
+  assert.equal(ctx.fillStyle, "#00bfff");
   particles.length = 0;
 });
 
