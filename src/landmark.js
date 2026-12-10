@@ -15,8 +15,7 @@ export const GEOMETRY_THRESHOLDS = Object.freeze({
   browRaiseMultiplier: 1.2,
 });
 
-const distPx = (a, b, W, H) =>
-  Math.hypot((a.x - b.x) * W, (a.y - b.y) * H);
+const distPx = (a, b, W, H) => Math.hypot((a.x - b.x) * W, (a.y - b.y) * H);
 
 export function classifyVowel(rH, rW) {
   const threshold = GEOMETRY_THRESHOLDS.vowel;
@@ -90,8 +89,7 @@ export class BrowBaselineTracker {
     return {
       baseline: this.baseline,
       isCalibrated: true,
-      isRaised:
-        ratio > this.baseline * GEOMETRY_THRESHOLDS.browRaiseMultiplier,
+      isRaised: ratio > this.baseline * GEOMETRY_THRESHOLDS.browRaiseMultiplier,
     };
   }
 

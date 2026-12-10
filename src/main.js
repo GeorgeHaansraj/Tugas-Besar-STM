@@ -8,6 +8,13 @@ import {
   detect,
   initLandmarkers,
 } from "./landmark.js";
+import {
+  drawLips,
+  drawParticles,
+  drawTargetVowel,
+  particles,
+  updateParticles,
+} from "./video_fx.js";
 
 const startButton = document.querySelector("#btn-start");
 const statusMessage = document.querySelector("#status");
@@ -21,6 +28,22 @@ const debugOverlay = import.meta.env.DEV
   : null;
 
 globalThis.stopCapture = stopCapture;
+
+let target = "A";
+let matchAmount = 0;
+if (import.meta.env.DEV) {
+  Object.defineProperty(globalThis, "target", {
+    configurable: true,
+    get: () => target,
+    set: (value) => {
+      const vowel = String(value).toUpperCase();
+      if (!["A", "I", "U", "E", "O"].includes(vowel)) {
+        throw new RangeError("Target harus salah satu dari A, I, U, E, atau O.");
+      }
+      target = vowel;
+    },
+  });
+}
 
 if (debugOverlay) {
   debugOverlay.id = "geometry-debug";
@@ -123,6 +146,7 @@ function startRenderLoop() {
   latSum = 0;
   lastLandmarkLog = 0;
   lastDebugUpdate = 0;
+  matchAmount = 0;
   browTracker.reset();
   geometryLastVideoTime = -1;
   latestGeometry = { lips: null, brow: null, hand: null };
@@ -139,15 +163,23 @@ function startRenderLoop() {
 function loop(now) {
   const t0 = performance.now();
   const frameTime = now - last;
+  const dt = Math.max(0, frameTime / 1000);
   last = now;
+  let face = null;
+  let hand = null;
+  let lips = null;
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
-    const { face, hand } = detect(video, now);
+    ({ face, hand } = detect(video, now));
+    lips = face
+      ? analyzeLipGeometry(face, canvas.width, canvas.height)
+      : null;
+    const matchesTarget = Boolean(face && lips?.detectedVowel === target);
+    matchAmount += ((matchesTarget ? 1 : 0) - matchAmount) * 0.2;
+    latestGeometry.lips = lips;
+
     if (video.currentTime !== geometryLastVideoTime) {
       geometryLastVideoTime = video.currentTime;
-      const lips = face
-        ? analyzeLipGeometry(face, canvas.width, canvas.height)
-        : null;
       const brow = face
         ? browTracker.update(browRatio(face, canvas.width, canvas.height))
         : null;
@@ -208,9 +240,19 @@ function loop(now) {
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (face) {
+      drawLips(ctx, face, canvas.width, canvas.height, matchAmount);
+    }
+    updateParticles(dt, Boolean(face));
+    drawParticles(ctx);
     drawLandmarkDots(face, "#00e5ff");
     drawLandmarkDots(hand, "#ffcc66");
     ctx.restore();
+    drawTargetVowel(ctx, target, matchesTarget);
+
+    if (import.meta.env.DEV) {
+      console.assert(particles.length <= 150, "Particle pool melebihi 150.");
+    }
   }
 
   latSum += performance.now() - t0;
