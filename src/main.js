@@ -16,8 +16,16 @@ const app = document.querySelector("#app");
 const video = document.querySelector("#cam");
 const canvas = document.querySelector("#stage");
 const hud = document.querySelector("#hud");
+const debugOverlay = import.meta.env.DEV
+  ? document.createElement("pre")
+  : null;
 
 globalThis.stopCapture = stopCapture;
+
+if (debugOverlay) {
+  debugOverlay.id = "geometry-debug";
+  app.append(debugOverlay);
+}
 
 let ctx;
 
@@ -99,6 +107,7 @@ let frames = 0;
 let acc = 0;
 let latSum = 0;
 let lastLandmarkLog = 0;
+let lastDebugUpdate = 0;
 const browTracker = new BrowBaselineTracker();
 let geometryLastVideoTime = -1;
 let latestGeometry = { lips: null, brow: null, hand: null };
@@ -113,6 +122,7 @@ function startRenderLoop() {
   acc = 0;
   latSum = 0;
   lastLandmarkLog = 0;
+  lastDebugUpdate = 0;
   browTracker.reset();
   geometryLastVideoTime = -1;
   latestGeometry = { lips: null, brow: null, hand: null };
@@ -146,6 +156,16 @@ function loop(now) {
         brow,
         hand: hand ? analyzeHand(hand, canvas.width, canvas.height) : null,
       };
+    }
+
+    if (debugOverlay && now - lastDebugUpdate >= 100) {
+      const { lips } = latestGeometry;
+      debugOverlay.textContent = [
+        `rH: ${lips ? lips.rH.toFixed(3) : "—"}`,
+        `rW: ${lips ? lips.rW.toFixed(3) : "—"}`,
+        `vokal: ${lips?.detectedVowel ?? "—"}`,
+      ].join("\n");
+      lastDebugUpdate = now;
     }
 
     if (video.currentTime !== stabilityLastVideoTime) {

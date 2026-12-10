@@ -55,6 +55,19 @@ canvas {
 #hud.bad {
   color: #ff5555;
 }
+#geometry-debug {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #000b;
+  color: #7fffd4;
+  font: 13px monospace;
+  text-align: left;
+  pointer-events: none;
+}
 #toolbar {
   display: flex;
   gap: 0.5rem;
