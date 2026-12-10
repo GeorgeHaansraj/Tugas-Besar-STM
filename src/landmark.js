@@ -1,3 +1,106 @@
+export const GEOMETRY_THRESHOLDS = Object.freeze({
+  vowel: Object.freeze({
+    openHeight: 0.35,
+    openWidth: 0.55,
+    narrowHeight: 0.2,
+    wideWidth: 0.65,
+    midHeight: 0.2,
+    midWidth: 0.6,
+    uMinHeight: 0.15,
+    uMaxHeight: 0.32,
+    narrowWidth: 0.48,
+  }),
+  pinchDistance: 0.05,
+  browBaselineFrames: 45,
+  browRaiseMultiplier: 1.2,
+});
+
+const distPx = (a, b, W, H) =>
+  Math.hypot((a.x - b.x) * W, (a.y - b.y) * H);
+
+export function classifyVowel(rH, rW) {
+  const threshold = GEOMETRY_THRESHOLDS.vowel;
+  if (rH > threshold.openHeight) return rW > threshold.openWidth ? "A" : "O";
+  if (rH <= threshold.narrowHeight && rW > threshold.wideWidth) return "I";
+  if (rH > threshold.midHeight && rW > threshold.midWidth) return "E";
+  if (
+    rH >= threshold.uMinHeight &&
+    rH <= threshold.uMaxHeight &&
+    rW < threshold.narrowWidth
+  ) {
+    return "U";
+  }
+  return null;
+}
+
+export function analyzeLipGeometry(lm, W, H) {
+  const dEye = distPx(lm[33], lm[263], W, H);
+  const rH = distPx(lm[13], lm[14], W, H) / dEye;
+  const rW = distPx(lm[61], lm[291], W, H) / dEye;
+  return { rH, rW, detectedVowel: classifyVowel(rH, rW) };
+}
+
+export function browRatio(lm, W, H) {
+  return distPx(lm[105], lm[159], W, H) / distPx(lm[33], lm[263], W, H);
+}
+
+export function analyzeHand(lm, W, H) {
+  const pinchDist = distPx(lm[4], lm[8], W, H) / H;
+  const isPinching = pinchDist < GEOMETRY_THRESHOLDS.pinchDistance;
+  const intensity = Math.min(1, Math.max(0, (0.8 - lm[8].y) / 0.6));
+  const isOpenPalm =
+    !isPinching &&
+    [
+      [8, 6],
+      [12, 10],
+      [16, 14],
+      [20, 18],
+    ].every(([tip, pip]) => lm[tip].y < lm[pip].y);
+  return { isPinching, intensity, isOpenPalm };
+}
+
+/** Call update with neutral-face ratios for the first 45 detected face frames. */
+export class BrowBaselineTracker {
+  ratios = [];
+  baseline = null;
+
+  update(ratio) {
+    if (!Number.isFinite(ratio) || ratio < 0) {
+      return {
+        baseline: this.baseline,
+        isCalibrated: this.baseline !== null,
+        isRaised: false,
+      };
+    }
+
+    if (this.baseline === null) {
+      this.ratios.push(ratio);
+      if (this.ratios.length === GEOMETRY_THRESHOLDS.browBaselineFrames) {
+        this.baseline =
+          this.ratios.reduce((sum, value) => sum + value, 0) /
+          this.ratios.length;
+      }
+      return {
+        baseline: this.baseline,
+        isCalibrated: this.baseline !== null,
+        isRaised: false,
+      };
+    }
+
+    return {
+      baseline: this.baseline,
+      isCalibrated: true,
+      isRaised:
+        ratio > this.baseline * GEOMETRY_THRESHOLDS.browRaiseMultiplier,
+    };
+  }
+
+  reset() {
+    this.ratios = [];
+    this.baseline = null;
+  }
+}
+
 let face,
   hand,
   lastVideoTime = -1,

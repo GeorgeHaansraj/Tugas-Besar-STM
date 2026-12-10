@@ -1,6 +1,13 @@
 import "./style.css";
 import { startCapture, stopCapture } from "./capture.js";
-import { detect, initLandmarkers } from "./landmark.js";
+import {
+  analyzeHand,
+  analyzeLipGeometry,
+  browRatio,
+  BrowBaselineTracker,
+  detect,
+  initLandmarkers,
+} from "./landmark.js";
 
 const startButton = document.querySelector("#btn-start");
 const statusMessage = document.querySelector("#status");
@@ -92,6 +99,9 @@ let frames = 0;
 let acc = 0;
 let latSum = 0;
 let lastLandmarkLog = 0;
+const browTracker = new BrowBaselineTracker();
+let geometryLastVideoTime = -1;
+let latestGeometry = { lips: null, brow: null, hand: null };
 let stabilityLastVideoTime = -1;
 let stabilityStartedAt = null;
 let stabilityTotalFrames = 0;
@@ -103,6 +113,12 @@ function startRenderLoop() {
   acc = 0;
   latSum = 0;
   lastLandmarkLog = 0;
+  browTracker.reset();
+  geometryLastVideoTime = -1;
+  latestGeometry = { lips: null, brow: null, hand: null };
+  console.info(
+    "Kalibrasi alis: pertahankan ekspresi netral selama 45 frame pertama.",
+  );
   stabilityLastVideoTime = -1;
   stabilityStartedAt = null;
   stabilityTotalFrames = 0;
@@ -117,6 +133,21 @@ function loop(now) {
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
     const { face, hand } = detect(video, now);
+    if (video.currentTime !== geometryLastVideoTime) {
+      geometryLastVideoTime = video.currentTime;
+      const lips = face
+        ? analyzeLipGeometry(face, canvas.width, canvas.height)
+        : null;
+      const brow = face
+        ? browTracker.update(browRatio(face, canvas.width, canvas.height))
+        : null;
+      latestGeometry = {
+        lips,
+        brow,
+        hand: hand ? analyzeHand(hand, canvas.width, canvas.height) : null,
+      };
+    }
+
     if (video.currentTime !== stabilityLastVideoTime) {
       stabilityLastVideoTime = video.currentTime;
       if (stabilityStartedAt === null) stabilityStartedAt = now;
@@ -142,6 +173,14 @@ function loop(now) {
         face?.length ?? 0,
         "hand.length:",
         hand?.length ?? 0,
+        "vowel:",
+        latestGeometry.lips?.detectedVowel ?? null,
+        "brow raised:",
+        latestGeometry.brow?.isRaised ?? false,
+        "brow calibrated:",
+        latestGeometry.brow?.isCalibrated ?? false,
+        "hand analysis:",
+        latestGeometry.hand,
       );
       lastLandmarkLog = now;
     }
