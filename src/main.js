@@ -92,6 +92,10 @@ let frames = 0;
 let acc = 0;
 let latSum = 0;
 let lastLandmarkLog = 0;
+let stabilityLastVideoTime = -1;
+let stabilityStartedAt = null;
+let stabilityTotalFrames = 0;
+let stabilityDetectedFrames = 0;
 
 function startRenderLoop() {
   last = performance.now();
@@ -99,6 +103,10 @@ function startRenderLoop() {
   acc = 0;
   latSum = 0;
   lastLandmarkLog = 0;
+  stabilityLastVideoTime = -1;
+  stabilityStartedAt = null;
+  stabilityTotalFrames = 0;
+  stabilityDetectedFrames = 0;
   requestAnimationFrame(loop);
 }
 
@@ -109,6 +117,25 @@ function loop(now) {
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
     const { face, hand } = detect(video, now);
+    if (video.currentTime !== stabilityLastVideoTime) {
+      stabilityLastVideoTime = video.currentTime;
+      if (stabilityStartedAt === null) stabilityStartedAt = now;
+      stabilityTotalFrames++;
+      if (face !== null) stabilityDetectedFrames++;
+
+      if (now - stabilityStartedAt >= 10_000) {
+        const stability =
+          (stabilityDetectedFrames / stabilityTotalFrames) * 100;
+        console.info(
+          `Face stability (10s): ${stability.toFixed(1)}% ` +
+            `(${stabilityDetectedFrames}/${stabilityTotalFrames} frame)`,
+        );
+        stabilityStartedAt = now;
+        stabilityTotalFrames = 0;
+        stabilityDetectedFrames = 0;
+      }
+    }
+
     if (now - lastLandmarkLog >= 1000) {
       console.log(
         "face.length:",
