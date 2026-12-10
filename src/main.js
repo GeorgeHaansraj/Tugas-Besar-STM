@@ -7,8 +7,11 @@ const startScreen = document.querySelector("#start-screen");
 const app = document.querySelector("#app");
 const video = document.querySelector("#cam");
 const canvas = document.querySelector("#stage");
+const hud = document.querySelector("#hud");
 
 globalThis.stopCapture = stopCapture;
+
+let ctx;
 
 startButton.addEventListener("click", async () => {
   startButton.disabled = true;
@@ -24,14 +27,21 @@ startButton.addEventListener("click", async () => {
     stream = await startCapture();
     globalThis.stream = stream;
 
+    ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Tidak dapat menyiapkan tampilan kamera.");
+    }
+
     // Keep microphone audio out of the video element to avoid feedback.
     video.srcObject = new MediaStream(stream.getVideoTracks());
     await video.play();
+    await waitForVideoMetadata();
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
     startScreen.hidden = true;
     app.hidden = false;
+    startRenderLoop();
   } catch (error) {
     if (stream) {
       stopCapture(stream);
@@ -45,3 +55,71 @@ startButton.addEventListener("click", async () => {
     startButton.disabled = false;
   }
 });
+
+function waitForVideoMetadata() {
+  if (video.videoWidth && video.videoHeight) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      video.removeEventListener("loadedmetadata", onLoaded);
+      video.removeEventListener("error", onError);
+    };
+    const onLoaded = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("Tidak dapat menampilkan video kamera."));
+    };
+
+    video.addEventListener("loadedmetadata", onLoaded, { once: true });
+    video.addEventListener("error", onError, { once: true });
+    if (video.videoWidth && video.videoHeight) {
+      onLoaded();
+    }
+  });
+}
+
+let last = 0;
+let frames = 0;
+let acc = 0;
+let latSum = 0;
+
+function startRenderLoop() {
+  last = performance.now();
+  frames = 0;
+  acc = 0;
+  latSum = 0;
+  requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  const t0 = performance.now();
+  const frameTime = now - last;
+  last = now;
+
+  if (video.readyState >= 2 && canvas.width && canvas.height) {
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  latSum += performance.now() - t0;
+  frames++;
+  acc += frameTime;
+  if (acc >= 500) {
+    const fps = (frames * 1000) / acc,
+      lat = latSum / frames;
+    hud.textContent = `FPS ${fps.toFixed(0)} · ${lat.toFixed(1)} ms`;
+    hud.classList.toggle("bad", fps < 15 || lat > 50); // ambang dari PRD
+    frames = 0;
+    acc = 0;
+    latSum = 0;
+  }
+  requestAnimationFrame(loop);
+}
