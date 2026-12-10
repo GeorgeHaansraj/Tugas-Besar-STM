@@ -91,12 +91,14 @@ let last = 0;
 let frames = 0;
 let acc = 0;
 let latSum = 0;
+let lastLandmarkLog = 0;
 
 function startRenderLoop() {
   last = performance.now();
   frames = 0;
   acc = 0;
   latSum = 0;
+  lastLandmarkLog = 0;
   requestAnimationFrame(loop);
 }
 
@@ -107,6 +109,15 @@ function loop(now) {
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
     const { face, hand } = detect(video, now);
+    if (now - lastLandmarkLog >= 1000) {
+      console.log(
+        "face.length:",
+        face?.length ?? 0,
+        "hand.length:",
+        hand?.length ?? 0,
+      );
+      lastLandmarkLog = now;
+    }
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
