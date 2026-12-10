@@ -15,6 +15,7 @@ import {
   particles,
   updateParticles,
 } from "./video_fx.js";
+import { createAudioFx } from "./audio_fx.js";
 
 const startButton = document.querySelector("#btn-start");
 const statusMessage = document.querySelector("#status");
@@ -23,6 +24,7 @@ const app = document.querySelector("#app");
 const video = document.querySelector("#cam");
 const canvas = document.querySelector("#stage");
 const hud = document.querySelector("#hud");
+const modeButtons = [...document.querySelectorAll("#toolbar [data-mode]")];
 const debugOverlay = import.meta.env.DEV
   ? document.createElement("pre")
   : null;
@@ -51,6 +53,17 @@ if (debugOverlay) {
 }
 
 let ctx;
+let fx;
+
+for (const button of modeButtons) {
+  button.addEventListener("click", () => {
+    if (!fx) return;
+    fx.setMode(button.dataset.mode);
+    modeButtons.forEach((modeButton) =>
+      modeButton.classList.toggle("active", modeButton === button),
+    );
+  });
+}
 
 startButton.addEventListener("click", async () => {
   startButton.disabled = true;
@@ -65,6 +78,10 @@ startButton.addEventListener("click", async () => {
 
     stream = await startCapture();
     globalThis.stream = stream;
+    fx = createAudioFx(audioCtx, stream);
+    if (import.meta.env.DEV) {
+      window.__fx = fx;
+    }
 
     ctx = canvas.getContext("2d");
     if (!ctx) {
@@ -88,6 +105,10 @@ startButton.addEventListener("click", async () => {
       stopCapture(stream);
       video.srcObject = null;
       globalThis.stream = undefined;
+    }
+    fx = undefined;
+    if (import.meta.env.DEV) {
+      delete window.__fx;
     }
     if (audioCtx && audioCtx.state !== "closed") {
       await audioCtx.close();
@@ -183,11 +204,17 @@ function loop(now) {
       const brow = face
         ? browTracker.update(browRatio(face, canvas.width, canvas.height))
         : null;
+      const handAnalysis = hand
+        ? analyzeHand(hand, canvas.width, canvas.height)
+        : null;
       latestGeometry = {
         lips,
         brow,
-        hand: hand ? analyzeHand(hand, canvas.width, canvas.height) : null,
+        hand: handAnalysis,
       };
+      if (fx && handAnalysis?.isPinching) {
+        fx.setIntensity(handAnalysis.intensity);
+      }
     }
 
     if (debugOverlay && now - lastDebugUpdate >= 100) {
