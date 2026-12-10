@@ -1,5 +1,6 @@
 import "./style.css";
 import { startCapture, stopCapture } from "./capture.js";
+import { detect, initLandmarkers } from "./landmark.js";
 
 const startButton = document.querySelector("#btn-start");
 const statusMessage = document.querySelector("#status");
@@ -36,6 +37,8 @@ startButton.addEventListener("click", async () => {
     video.srcObject = new MediaStream(stream.getVideoTracks());
     await video.play();
     await waitForVideoMetadata();
+    startButton.textContent = "Memuat model…";
+    await initLandmarkers();
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
@@ -52,6 +55,7 @@ startButton.addEventListener("click", async () => {
       await audioCtx.close();
     }
     statusMessage.textContent = error.message;
+    startButton.textContent = "Mulai";
     startButton.disabled = false;
   }
 });
@@ -102,10 +106,13 @@ function loop(now) {
   last = now;
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
+    const { face, hand } = detect(video, now);
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    drawLandmarkDots(face, "#00e5ff");
+    drawLandmarkDots(hand, "#ffcc66");
     ctx.restore();
   }
 
@@ -122,4 +129,21 @@ function loop(now) {
     latSum = 0;
   }
   requestAnimationFrame(loop);
+}
+
+function drawLandmarkDots(landmarks, color) {
+  if (!landmarks?.length) {
+    return;
+  }
+
+  const radius = 3;
+  ctx.beginPath();
+  for (const { x, y } of landmarks) {
+    const px = x * canvas.width;
+    const py = y * canvas.height;
+    ctx.moveTo(px + radius, py);
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = color;
+  ctx.fill();
 }
