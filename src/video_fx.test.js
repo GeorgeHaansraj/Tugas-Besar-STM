@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AudioRingState,
+  drawAudioRing,
+  drawCalibrationMessage,
+  drawIntensityMeter,
   drawLips,
+  drawPalmProgress,
   drawParticles,
+  drawSpotlight,
   drawTargetVowel,
   particles,
   updateParticles,
@@ -36,17 +42,27 @@ function fakeContext() {
     },
     moveTo() {},
     lineTo() {},
+    ellipse(...args) {
+      calls.push(["ellipse", ...args]);
+    },
     closePath() {
       calls.push("closePath");
     },
     stroke() {
       calls.push("stroke");
     },
-    arc() {
-      calls.push("arc");
+    arc(...args) {
+      calls.push(["arc", ...args]);
     },
     fill() {
       calls.push("fill");
+    },
+    fillRect(...args) {
+      calls.push(["fillRect", ...args]);
+    },
+    createRadialGradient(...args) {
+      calls.push(["createRadialGradient", ...args]);
+      return { addColorStop() {} };
     },
     fillText(...args) {
       calls.push(["fillText", ...args]);
@@ -120,4 +136,68 @@ test("drawParticles applies alpha based on remaining lifetime", () => {
   drawParticles(ctx);
   assert.equal(ctx.alphaValues[0], 0.5);
   particles.length = 0;
+});
+
+test("draws palm progress around landmark 9 and an intensity meter", () => {
+  const ctx = fakeContext();
+  const hand = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  hand[9] = { x: 0.25, y: 0.75, z: 0 };
+
+  drawPalmProgress(ctx, hand, W, H, 0.5);
+  const arcs = ctx.calls.filter((call) => Array.isArray(call) && call[0] === "arc");
+  assert.equal(arcs.length, 2);
+  assert.equal(arcs[0][1], 160);
+  assert.equal(arcs[0][2], 360);
+
+  drawIntensityMeter(ctx, W, H, 0.5);
+  const bars = ctx.calls.filter(
+    (call) => Array.isArray(call) && call[0] === "fillRect",
+  );
+  assert.deepEqual(bars, [
+    ["fillRect", 618, 120, 8, 240],
+    ["fillRect", 618, 240, 8, 120],
+  ]);
+});
+
+test("audio ring smooths radius, retains silent pitch hue, and maps pitch to hue", () => {
+  const state = new AudioRingState();
+  assert.deepEqual(state.update(0, 0), {
+    radius: 12,
+    previousRadius: 12,
+    hue: 200,
+  });
+  assert.deepEqual(state.update(1, 500), {
+    radius: 28.8,
+    previousRadius: 12,
+    hue: 340,
+  });
+  assert.deepEqual(state.update(0, 0), {
+    radius: 23.76,
+    previousRadius: 28.8,
+    hue: 340,
+  });
+
+  const ctx = fakeContext();
+  drawAudioRing(ctx, fakeFace(), W, H, 0.2, 200, state);
+  const arcs = ctx.calls.filter((call) => Array.isArray(call) && call[0] === "arc");
+  assert.equal(arcs.length, 2);
+  assert.equal(arcs[0][1], fakeFace()[1].x * W);
+  assert.equal(arcs[0][2], fakeFace()[1].y * H);
+});
+
+test("draws spotlight vignette and calibration message", () => {
+  const ctx = fakeContext();
+  drawSpotlight(ctx, fakeFace(), W, H, 0.5);
+
+  assert.equal(
+    ctx.calls.filter((call) => Array.isArray(call) && call[0] === "createRadialGradient").length,
+    1,
+  );
+  assert.equal(
+    ctx.calls.filter((call) => Array.isArray(call) && call[0] === "ellipse").length,
+    1,
+  );
+
+  drawCalibrationMessage(ctx, W);
+  assert.ok(ctx.calls.some((call) => call[0] === "fillText" && call[1] === "Kalibrasi…"));
 });

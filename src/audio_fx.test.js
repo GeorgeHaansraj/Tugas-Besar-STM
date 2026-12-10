@@ -139,6 +139,7 @@ test("routes microphone dry and effects to master and recorder destinations", ()
   assert.ok(master.connections.includes(analyser));
   assert.equal(analyser.connections.length, 0);
   assert.equal(analyser.fftSize, 1024);
+  assert.equal(analyser.smoothingTimeConstant, 0.1);
   assert.equal(fx.getOutputStream().getAudioTracks().length, 1);
 });
 
@@ -165,6 +166,7 @@ test("mode switching and intensity mapping use smoothed target gains", () => {
 
   assert.equal(dryGain.gain.targets.at(-1).value, 1);
   assert.equal(wetGain.gain.targets.at(-1).value, 0);
+  assert.equal(fx.getIntensity(), 0);
   assert.deepEqual(
     [gEcho.gain.targets.at(-1).value, gClarifier.gain.targets.at(-1).value],
     [1, 0],
@@ -172,12 +174,14 @@ test("mode switching and intensity mapping use smoothed target gains", () => {
   assert.equal(gEcho.gain.targets.at(-1).timeConstant, 0.02);
 
   fx.setIntensity(1);
+  assert.equal(fx.getIntensity(), 1);
   assert.equal(dryGain.gain.targets.at(-1).value, 1);
   assert.equal(wetGain.gain.targets.at(-1).value, 0.8);
   assert.equal(wetGain.gain.targets.at(-1).timeConstant, 0.03);
 
   fx.setMode("clarifier");
   fx.setIntensity(0.4);
+  assert.equal(fx.getIntensity(), 0.4);
   assert.deepEqual(
     [dryGain.gain.targets.at(-1).value, wetGain.gain.targets.at(-1).value],
     [0.6, 0.4],

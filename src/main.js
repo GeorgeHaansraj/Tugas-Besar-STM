@@ -9,13 +9,21 @@ import {
   initLandmarkers,
 } from "./landmark.js";
 import {
+  AudioRingState,
+  drawAudioRing,
+  drawCalibrationMessage,
+  drawIntensityMeter,
   drawLips,
+  drawPalmProgress,
   drawParticles,
+  drawSpotlight,
   drawTargetVowel,
   particles,
   updateParticles,
 } from "./video_fx.js";
 import { createAudioFx } from "./audio_fx.js";
+import { advanceTargetAndMode, PalmHoldTracker } from "./gestures.js";
+import { SpotlightTracker } from "./spotlight.js";
 
 const startButton = document.querySelector("#btn-start");
 const statusMessage = document.querySelector("#status");
@@ -54,14 +62,33 @@ if (debugOverlay) {
 
 let ctx;
 let fx;
+let activeMode =
+  modeButtons.find((button) => button.classList.contains("active"))?.dataset
+    .mode ?? "echo";
+const palmTracker = new PalmHoldTracker();
+const spotlightTracker = new SpotlightTracker();
+const audioRingState = new AudioRingState();
+let palmProgress = 0;
+let calibrationUntil = 0;
+
+function selectMode(name) {
+  if (!fx) return;
+  fx.setMode(name);
+  activeMode = name;
+  modeButtons.forEach((button) =>
+    button.classList.toggle("active", button.dataset.mode === name),
+  );
+}
+
+function cycleTarget() {
+  const next = advanceTargetAndMode(target, activeMode);
+  target = next.target;
+  selectMode(next.mode);
+}
 
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
-    if (!fx) return;
-    fx.setMode(button.dataset.mode);
-    modeButtons.forEach((modeButton) =>
-      modeButton.classList.toggle("active", modeButton === button),
-    );
+    selectMode(button.dataset.mode);
   });
 }
 
@@ -162,12 +189,17 @@ let stabilityDetectedFrames = 0;
 
 function startRenderLoop() {
   last = performance.now();
+  calibrationUntil = last + 1500;
   frames = 0;
   acc = 0;
   latSum = 0;
   lastLandmarkLog = 0;
   lastDebugUpdate = 0;
   matchAmount = 0;
+  palmTracker.reset();
+  spotlightTracker.reset();
+  audioRingState.reset();
+  palmProgress = 0;
   browTracker.reset();
   geometryLastVideoTime = -1;
   latestGeometry = { lips: null, brow: null, hand: null };
@@ -189,9 +221,19 @@ function loop(now) {
   let face = null;
   let hand = null;
   let lips = null;
+  let h = null;
+  const audioLevel = fx?.getLevel() ?? 0;
+  const pitch = fx?.getPitchHz() ?? 0;
 
   if (video.readyState >= 2 && canvas.width && canvas.height) {
     ({ face, hand } = detect(video, now));
+    h = hand ? analyzeHand(hand, canvas.width, canvas.height) : null;
+    const palm = palmTracker.update(Boolean(h?.isOpenPalm), dt);
+    palmProgress = palm.progress;
+    if (palm.triggered) {
+      cycleTarget();
+    }
+
     lips = face
       ? analyzeLipGeometry(face, canvas.width, canvas.height)
       : null;
@@ -204,16 +246,13 @@ function loop(now) {
       const brow = face
         ? browTracker.update(browRatio(face, canvas.width, canvas.height))
         : null;
-      const handAnalysis = hand
-        ? analyzeHand(hand, canvas.width, canvas.height)
-        : null;
       latestGeometry = {
         lips,
         brow,
-        hand: handAnalysis,
+        hand: h,
       };
-      if (fx && handAnalysis?.isPinching) {
-        fx.setIntensity(handAnalysis.intensity);
+      if (fx && h?.isPinching) {
+        fx.setIntensity(h.intensity);
       }
     }
 
@@ -263,23 +302,52 @@ function loop(now) {
       );
       lastLandmarkLog = now;
     }
+    const spotlight = spotlightTracker.update(
+      Boolean(latestGeometry.brow?.isRaised),
+      audioLevel,
+      now,
+    );
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    drawSpotlight(ctx, face, canvas.width, canvas.height, spotlight.emphasis);
     if (face) {
+      drawAudioRing(
+        ctx,
+        face,
+        canvas.width,
+        canvas.height,
+        audioLevel,
+        pitch,
+        audioRingState,
+      );
       drawLips(ctx, face, canvas.width, canvas.height, matchAmount);
     }
     updateParticles(dt, Boolean(face));
     drawParticles(ctx);
+    drawPalmProgress(ctx, hand, canvas.width, canvas.height, palmProgress);
     drawLandmarkDots(face, "#00e5ff");
     drawLandmarkDots(hand, "#ffcc66");
     ctx.restore();
     drawTargetVowel(ctx, target, matchesTarget);
+    if (now < calibrationUntil) {
+      drawCalibrationMessage(ctx, canvas.width);
+    }
+    drawIntensityMeter(
+      ctx,
+      canvas.width,
+      canvas.height,
+      fx?.getIntensity() ?? 0,
+    );
 
     if (import.meta.env.DEV) {
       console.assert(particles.length <= 150, "Particle pool melebihi 150.");
     }
+  } else {
+    spotlightTracker.update(false, audioLevel, now);
+    palmTracker.reset();
+    palmProgress = 0;
   }
 
   latSum += performance.now() - t0;

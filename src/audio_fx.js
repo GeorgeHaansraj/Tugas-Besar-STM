@@ -8,6 +8,7 @@ export function createAudioFx(ctx, stream) {
   const mediaDest = ctx.createMediaStreamDestination();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.1;
 
   const modeGains = Object.fromEntries(
     MODES.map((name) => {
@@ -106,6 +107,10 @@ export function createAudioFx(ctx, stream) {
     applyMix();
   }
 
+  function getIntensity() {
+    return intensity;
+  }
+
   function getLevel() {
     analyser.getByteTimeDomainData(timeDomain);
     let sumSquares = 0;
@@ -138,6 +143,7 @@ export function createAudioFx(ctx, stream) {
   return Object.freeze({
     setMode,
     setIntensity,
+    getIntensity,
     getLevel,
     getPitchHz,
     getOutputStream: () => mediaDest.stream,
