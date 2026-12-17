@@ -1,4 +1,4 @@
-export const SPOTLIGHT_PEAK = 0.15;
+export const SPOTLIGHT_PEAK = 0.1;
 const EVENT_WINDOW_MS = 250;
 const EMPHASIS_DECAY_MS = 600;
 

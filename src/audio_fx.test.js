@@ -110,13 +110,6 @@ class FakeAudioContext {
     this.analyser = node;
     return node;
   }
-
-  createMediaStreamDestination() {
-    const node = this.add(new FakeNode("media-destination"));
-    node.stream = { getAudioTracks: () => [{}] };
-    this.mediaDestination = node;
-    return node;
-  }
 }
 
 function setup() {
@@ -126,7 +119,7 @@ function setup() {
   return { ctx, stream, fx };
 }
 
-test("routes microphone dry and effects to master and recorder destinations", () => {
+test("routes microphone dry and effects to the master output", () => {
   const { ctx, stream, fx } = setup();
   const source = ctx.nodes.find((node) => node.kind === "source");
   const master = ctx.gains[2];
@@ -135,12 +128,10 @@ test("routes microphone dry and effects to master and recorder destinations", ()
   assert.equal(source.stream, stream);
   assert.equal(source.connections[0], ctx.gains[0]);
   assert.ok(master.connections.includes(ctx.destination));
-  assert.ok(master.connections.includes(ctx.mediaDestination));
   assert.ok(master.connections.includes(analyser));
   assert.equal(analyser.connections.length, 0);
   assert.equal(analyser.fftSize, 1024);
   assert.equal(analyser.smoothingTimeConstant, 0.1);
-  assert.equal(fx.getOutputStream().getAudioTracks().length, 1);
 });
 
 test("builds echo, clarifier, and robot chains with specified parameters", () => {

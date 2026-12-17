@@ -5,7 +5,6 @@ export function createAudioFx(ctx, stream) {
   const dryGain = ctx.createGain();
   const wetGain = ctx.createGain();
   const master = ctx.createGain();
-  const mediaDest = ctx.createMediaStreamDestination();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
   analyser.smoothingTimeConstant = 0.1;
@@ -21,7 +20,6 @@ export function createAudioFx(ctx, stream) {
   source.connect(dryGain);
   dryGain.connect(master);
   master.connect(ctx.destination);
-  master.connect(mediaDest);
   master.connect(analyser);
 
   const echoDelay = ctx.createDelay(1);
@@ -146,6 +144,5 @@ export function createAudioFx(ctx, stream) {
     getIntensity,
     getLevel,
     getPitchHz,
-    getOutputStream: () => mediaDest.stream,
   });
 }

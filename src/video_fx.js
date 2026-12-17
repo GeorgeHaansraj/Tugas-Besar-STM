@@ -1,10 +1,10 @@
 const OUTER_LIPS = [
-  61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0,
-  37, 39, 40, 185,
+  61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37,
+  39, 40, 185,
 ];
 const INNER_LIPS = [
-  78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13,
-  82, 81, 80, 191,
+  78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82,
+  81, 80, 191,
 ];
 const MAX_PARTICLES = 150;
 const PARTICLE_LIFETIME = 0.8;
@@ -112,8 +112,8 @@ export function drawSpotlight(ctx, lm, W, H, emphasis) {
     Math.hypot(W, H),
   );
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vignette.addColorStop(0.35, `rgba(0, 0, 0, ${0.2 * amount})`);
-  vignette.addColorStop(1, `rgba(0, 0, 0, ${0.78 * amount})`);
+  vignette.addColorStop(0.35, `rgba(0, 0, 0, ${0.45 * amount})`);
+  vignette.addColorStop(1, `rgba(0, 0, 0, ${0.95 * amount})`);
 
   ctx.save();
   ctx.fillStyle = vignette;
@@ -207,7 +207,11 @@ export function updateParticles(dt, allowSpawn = true) {
   }
 
   if (allowSpawn && matchAmount > 0.8) {
-    for (let count = 0; count < 3 && particles.length < MAX_PARTICLES; count++) {
+    for (
+      let count = 0;
+      count < 3 && particles.length < MAX_PARTICLES;
+      count++
+    ) {
       particles.push(createParticle());
     }
   }

@@ -1,14 +1,16 @@
 export const GEOMETRY_THRESHOLDS = Object.freeze({
   vowel: Object.freeze({
-    openHeight: 0.35,
+    openHeight: 0.22,
     openWidth: 0.55,
     narrowHeight: 0.2,
     wideWidth: 0.65,
     midHeight: 0.2,
     midWidth: 0.6,
-    uMinHeight: 0.15,
-    uMaxHeight: 0.32,
+    uMinHeight: 0.06,
+    uMaxHeight: 0.2,
     narrowWidth: 0.48,
+    oMaxHeight: 0.42,
+    aMinHeight: 0.35,
   }),
   pinchDistance: 0.05,
   browBaselineFrames: 45,
@@ -19,9 +21,7 @@ const distPx = (a, b, W, H) => Math.hypot((a.x - b.x) * W, (a.y - b.y) * H);
 
 export function classifyVowel(rH, rW) {
   const threshold = GEOMETRY_THRESHOLDS.vowel;
-  if (rH > threshold.openHeight) return rW > threshold.openWidth ? "A" : "O";
   if (rH <= threshold.narrowHeight && rW > threshold.wideWidth) return "I";
-  if (rH > threshold.midHeight && rW > threshold.midWidth) return "E";
   if (
     rH >= threshold.uMinHeight &&
     rH <= threshold.uMaxHeight &&
@@ -29,6 +29,14 @@ export function classifyVowel(rH, rW) {
   ) {
     return "U";
   }
+  if (rH > threshold.aMinHeight && rW > threshold.openWidth) return "A";
+  if (
+    rH >= threshold.openHeight &&
+    rH <= threshold.oMaxHeight &&
+    rW <= threshold.openWidth
+  )
+    return "O";
+  if (rH > threshold.midHeight && rW > threshold.midWidth) return "E";
   return null;
 }
 

@@ -48,6 +48,35 @@ test("mulut tertutup tidak dianggap vokal", () => {
   );
 });
 
+test("bentuk U dan O yang lebih kecil tetap terdeteksi", () => {
+  assert.equal(
+    analyzeLipGeometry(fakeFace(0.22, 0.40), W, H).detectedVowel,
+    "U",
+  );
+  assert.equal(
+    analyzeLipGeometry(fakeFace(0.31, 0.45), W, H).detectedVowel,
+    "O",
+  );
+});
+
+test("I yang cukup terbuka tidak tertukar menjadi A", () => {
+  assert.equal(
+    analyzeLipGeometry(fakeFace(0.18, 0.75), W, H).detectedVowel,
+    "I",
+  );
+});
+
+test("I dan E tidak tertukar menjadi A", () => {
+  assert.equal(
+    analyzeLipGeometry(fakeFace(0.18, 0.72), W, H).detectedVowel,
+    "I",
+  );
+  assert.equal(
+    analyzeLipGeometry(fakeFace(0.28, 0.70), W, H).detectedVowel,
+    "E",
+  );
+});
+
 test("jarak pinch memisahkan pinch dekat dan jauh", () => {
   const nearPinch = fakeHand();
   nearPinch[4] = { x: 0.5, y: 0.5, z: 0 };
