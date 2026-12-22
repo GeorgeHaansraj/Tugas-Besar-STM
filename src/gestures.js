@@ -1,5 +1,4 @@
 const VOWELS = ["A", "I", "U", "E", "O"];
-const MODES = ["echo", "clarifier", "robot"];
 const PALM_HOLD_SECONDS = 1;
 
 export class PalmHoldTracker {
@@ -35,15 +34,11 @@ export class PalmHoldTracker {
   }
 }
 
-export function advanceTargetAndMode(target, mode) {
+export function advanceTarget(target) {
   const targetIndex = VOWELS.indexOf(target);
-  const modeIndex = MODES.indexOf(mode);
-  if (targetIndex < 0 || modeIndex < 0) {
-    throw new RangeError("Target vokal atau mode tidak valid.");
+  if (targetIndex < 0) {
+    throw new RangeError("Target vokal tidak valid.");
   }
 
-  return {
-    target: VOWELS[(targetIndex + 1) % VOWELS.length],
-    mode: MODES[(modeIndex + 1) % MODES.length],
-  };
+  return VOWELS[(targetIndex + 1) % VOWELS.length];
 }

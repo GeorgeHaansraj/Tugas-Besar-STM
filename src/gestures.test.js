@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceTargetAndMode, PalmHoldTracker } from "./gestures.js";
+import { advanceTarget, PalmHoldTracker } from "./gestures.js";
 
 test("palm must remain open for one second and release rearms it", () => {
   const tracker = new PalmHoldTracker();
@@ -33,19 +33,18 @@ test("long hold triggers once; lowering or losing the hand resets and rearms", (
   assert.equal(tracker.update(true, 1).triggered, true);
 });
 
-test("target and mode advance on independent literal cycles", () => {
-  let state = { target: "A", mode: "echo" };
-  const first = advanceTargetAndMode(state.target, state.mode);
-  assert.deepEqual(first, { target: "I", mode: "clarifier" });
-
-  state = first;
+test("target advances through the vowel cycle without changing audio mode", () => {
+  let target = "A";
+  target = advanceTarget(target);
+  assert.equal(target, "I");
   for (let step = 1; step < 5; step++) {
-    state = advanceTargetAndMode(state.target, state.mode);
+    target = advanceTarget(target);
   }
-  assert.deepEqual(state, { target: "A", mode: "robot" });
+  assert.equal(target, "A");
 
-  for (let step = 5; step < 15; step++) {
-    state = advanceTargetAndMode(state.target, state.mode);
+  for (let step = 0; step < 10; step++) {
+    target = advanceTarget(target);
   }
-  assert.deepEqual(state, { target: "A", mode: "echo" });
+  assert.equal(target, "A");
+  assert.throws(() => advanceTarget("X"), RangeError);
 });

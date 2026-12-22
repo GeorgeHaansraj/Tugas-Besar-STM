@@ -22,7 +22,7 @@ import {
   updateParticles,
 } from "./video_fx.js";
 import { createAudioFx } from "./audio_fx.js";
-import { advanceTargetAndMode, PalmHoldTracker } from "./gestures.js";
+import { advanceTarget, PalmHoldTracker } from "./gestures.js";
 import { SpotlightTracker } from "./spotlight.js";
 
 const startButton = document.querySelector("#btn-start");
@@ -81,9 +81,7 @@ function selectMode(name) {
 }
 
 function cycleTarget() {
-  const next = advanceTargetAndMode(target, activeMode);
-  target = next.target;
-  selectMode(next.mode);
+  target = advanceTarget(target);
 }
 
 for (const button of modeButtons) {
